@@ -1,0 +1,894 @@
+--[[
+    DEKUz X Hub | No 1
+    ลอยบนหัวสมูท + กันสั่น + UI ใหม่ | ไม่มี Teleport
+    Height lock 15 + Hitbox กว้าง + Auto Next Island (ลอยช้าๆ)
+    RightControl = เปิด/ปิด
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local VU = game:GetService("VirtualUser")
+local VIM = game:GetService("VirtualInputManager")
+local RS = game:GetService("ReplicatedStorage")
+local LP = Players.LocalPlayer
+
+repeat task.wait() until game:IsLoaded()
+local PlayerGui = LP:WaitForChild("PlayerGui")
+
+pcall(function()
+    if PlayerGui:FindFirstChild("DEKUzHub") then PlayerGui.DEKUzHub:Destroy() end
+    if PlayerGui:FindFirstChild("DEKUzOpen") then PlayerGui.DEKUzOpen:Destroy() end
+end)
+
+_G.FastAttack = false
+_G.AutoFarm = false
+_G.AutoRaid = false
+_G.AutoQuest = false
+_G.Speed = false
+_G.Fly = false
+_G.AntiAFK = true
+_G.FruitESP = false
+_G.BringFruit = false
+_G.Noclip = false
+_G.WalkSpeed = 140
+_G.FarmHeight = 15          -- ล็อกความสูงแนะนำ (หมัดธรรมดาตีไม่ถึง)
+
+local function HRP()
+    local c = LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function Hum()
+    local c = LP.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+-------------------------------------------------
+-- UI สไตล์ใหม่ (Glass / Neon)
+-------------------------------------------------
+local C = {
+    bg = Color3.fromRGB(8, 10, 18),
+    panel = Color3.fromRGB(14, 18, 32),
+    card = Color3.fromRGB(22, 28, 48),
+    accent = Color3.fromRGB(80, 140, 255),
+    accent2 = Color3.fromRGB(120, 80, 255),
+    text = Color3.fromRGB(235, 240, 255),
+    dim = Color3.fromRGB(140, 150, 180),
+    on = Color3.fromRGB(60, 220, 140),
+    off = Color3.fromRGB(45, 52, 75),
+    danger = Color3.fromRGB(220, 70, 90),
+}
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "DEKUzHub"
+Gui.ResetOnSpawn = false
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Gui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 420, 0, 400)
+Main.Position = UDim2.new(0.5, -210, 0.5, -200)
+Main.BackgroundColor3 = C.bg
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Parent = Gui
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 16)
+mainCorner.Parent = Main
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = C.accent
+mainStroke.Thickness = 1.5
+mainStroke.Transparency = 0.35
+mainStroke.Parent = Main
+
+-- Header
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 52)
+Header.BackgroundColor3 = C.panel
+Header.BorderSizePixel = 0
+Header.Parent = Main
+local hCorner = Instance.new("UICorner")
+hCorner.CornerRadius = UDim.new(0, 16)
+hCorner.Parent = Header
+local hFix = Instance.new("Frame")
+hFix.Size = UDim2.new(1, 0, 0, 20)
+hFix.Position = UDim2.new(0, 0, 1, -20)
+hFix.BackgroundColor3 = C.panel
+hFix.BorderSizePixel = 0
+hFix.Parent = Header
+
+local AccentLine = Instance.new("Frame")
+AccentLine.Size = UDim2.new(1, 0, 0, 2)
+AccentLine.Position = UDim2.new(0, 0, 1, -2)
+AccentLine.BackgroundColor3 = C.accent
+AccentLine.BorderSizePixel = 0
+AccentLine.Parent = Header
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -60, 0, 22)
+Title.Position = UDim2.new(0, 16, 0, 8)
+Title.BackgroundTransparency = 1
+Title.Text = "DEKUz X"
+Title.TextColor3 = C.text
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local Sub = Instance.new("TextLabel")
+Sub.Size = UDim2.new(1, -60, 0, 16)
+Sub.Position = UDim2.new(0, 16, 0, 30)
+Sub.BackgroundTransparency = 1
+Sub.Text = "Hub · Smooth Farm + Next Island"
+Sub.TextColor3 = C.dim
+Sub.Font = Enum.Font.Gotham
+Sub.TextSize = 11
+Sub.TextXAlignment = Enum.TextXAlignment.Left
+Sub.Parent = Header
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -40, 0, 11)
+CloseBtn.BackgroundColor3 = C.danger
+CloseBtn.Text = "×"
+CloseBtn.TextColor3 = Color3.new(1, 1, 1)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 18
+CloseBtn.BorderSizePixel = 0
+CloseBtn.Parent = Header
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 8)
+closeCorner.Parent = CloseBtn
+
+-- Drag
+do
+    local drag, st, sp = false, nil, nil
+    Header.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            st = i.Position
+            sp = Main.Position
+        end
+    end)
+    Header.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag = false
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - st
+            Main.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y)
+        end
+    end)
+end
+
+-- Tabs
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -24, 0, 34)
+TabBar.Position = UDim2.new(0, 12, 0, 60)
+TabBar.BackgroundColor3 = C.panel
+TabBar.BorderSizePixel = 0
+TabBar.Parent = Main
+local tabBarCorner = Instance.new("UICorner")
+tabBarCorner.CornerRadius = UDim.new(0, 10)
+tabBarCorner.Parent = TabBar
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.Parent = TabBar
+local tabPad = Instance.new("UIPadding")
+tabPad.PaddingLeft = UDim.new(0, 6)
+tabPad.PaddingTop = UDim.new(0, 4)
+tabPad.Parent = TabBar
+
+local Content = Instance.new("ScrollingFrame")
+Content.Size = UDim2.new(1, -24, 1, -110)
+Content.Position = UDim2.new(0, 12, 0, 102)
+Content.BackgroundColor3 = C.panel
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 3
+Content.ScrollBarImageColor3 = C.accent
+Content.CanvasSize = UDim2.new(0, 0, 0, 0)
+Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Content.Parent = Main
+local contentCorner = Instance.new("UICorner")
+contentCorner.CornerRadius = UDim.new(0, 12)
+contentCorner.Parent = Content
+local contentList = Instance.new("UIListLayout")
+contentList.Padding = UDim.new(0, 8)
+contentList.SortOrder = Enum.SortOrder.LayoutOrder
+contentList.Parent = Content
+local contentPad = Instance.new("UIPadding")
+contentPad.PaddingTop = UDim.new(0, 10)
+contentPad.PaddingBottom = UDim.new(0, 12)
+contentPad.PaddingLeft = UDim.new(0, 10)
+contentPad.PaddingRight = UDim.new(0, 10)
+contentPad.Parent = Content
+
+local function clearContent()
+    for _, c in pairs(Content:GetChildren()) do
+        if c:IsA("Frame") or c:IsA("TextLabel") or c:IsA("TextButton") then
+            c:Destroy()
+        end
+    end
+end
+
+local function section(title, order)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -4, 0, 18)
+    l.BackgroundTransparency = 1
+    l.Text = title
+    l.TextColor3 = C.accent
+    l.Font = Enum.Font.GothamBold
+    l.TextSize = 12
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.LayoutOrder = order
+    l.Parent = Content
+end
+
+local function toggle(name, default, flag, order)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -4, 0, 36)
+    row.BackgroundColor3 = C.card
+    row.BorderSizePixel = 0
+    row.LayoutOrder = order
+    row.Parent = Content
+    local rc = Instance.new("UICorner")
+    rc.CornerRadius = UDim.new(0, 10)
+    rc.Parent = row
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -70, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = name
+    lbl.TextColor3 = C.text
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local on = default
+    _G[flag] = default
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 50, 0, 24)
+    btn.Position = UDim2.new(1, -60, 0.5, -12)
+    btn.BackgroundColor3 = on and C.on or C.off
+    btn.Text = on and "ON" or "OFF"
+    btn.TextColor3 = C.text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11
+    btn.BorderSizePixel = 0
+    btn.Parent = row
+    local bc = Instance.new("UICorner")
+    bc.CornerRadius = UDim.new(1, 0)
+    bc.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+        on = not on
+        _G[flag] = on
+        btn.BackgroundColor3 = on and C.on or C.off
+        btn.Text = on and "ON" or "OFF"
+    end)
+end
+
+local function slider(name, default, minV, maxV, flag, order)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -4, 0, 52)
+    row.BackgroundColor3 = C.card
+    row.BorderSizePixel = 0
+    row.LayoutOrder = order
+    row.Parent = Content
+    local rc = Instance.new("UICorner")
+    rc.CornerRadius = UDim.new(0, 10)
+    rc.Parent = row
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 0, 20)
+    lbl.Position = UDim2.new(0, 12, 0, 6)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = name .. "  ·  " .. tostring(default)
+    lbl.TextColor3 = C.text
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -24, 0, 8)
+    bar.Position = UDim2.new(0, 12, 0, 34)
+    bar.BackgroundColor3 = C.off
+    bar.BorderSizePixel = 0
+    bar.Parent = row
+    local bc = Instance.new("UICorner")
+    bc.CornerRadius = UDim.new(1, 0)
+    bc.Parent = bar
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((default - minV) / (maxV - minV), 0, 1, 0)
+    fill.BackgroundColor3 = C.accent
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+    local fc = Instance.new("UICorner")
+    fc.CornerRadius = UDim.new(1, 0)
+    fc.Parent = fill
+
+    _G[flag] = default
+    local sliding = false
+    bar.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            sliding = true
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            sliding = false
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if sliding and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local rel = math.clamp((i.Position.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+            local val = math.floor(minV + (maxV - minV) * rel)
+            fill.Size = UDim2.new(rel, 0, 1, 0)
+            lbl.Text = name .. "  ·  " .. tostring(val)
+            _G[flag] = val
+        end
+    end)
+end
+
+local function showCombat()
+    clearContent()
+    section("COMBAT", 1)
+    toggle("Fast Attack", false, "FastAttack", 2)
+    toggle("Auto Farm (บนหัว)", false, "AutoFarm", 3)
+    toggle("Auto Raid", false, "AutoRaid", 4)
+    toggle("Auto Quest", false, "AutoQuest", 5)
+    slider("ความสูงเหนือมอน (ล็อก 15)", 15, 12, 22, "FarmHeight", 6)
+end
+
+local function showMove()
+    clearContent()
+    section("MOVEMENT", 1)
+    toggle("Speed", false, "Speed", 2)
+    slider("WalkSpeed", 140, 16, 280, "WalkSpeed", 3)
+    toggle("Fly", false, "Fly", 4)
+    toggle("Noclip", false, "Noclip", 5)
+    toggle("Anti AFK", true, "AntiAFK", 6)
+end
+
+local function showFruit()
+    clearContent()
+    section("FRUIT", 1)
+    toggle("Fruit ESP", false, "FruitESP", 2)
+    toggle("Bring Fruit", false, "BringFruit", 3)
+end
+
+local currentTab = nil
+local function makeTab(text, fn)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 120, 0, 26)
+    b.BackgroundColor3 = C.card
+    b.Text = text
+    b.TextColor3 = C.dim
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.BorderSizePixel = 0
+    b.Parent = TabBar
+    local bc = Instance.new("UICorner")
+    bc.CornerRadius = UDim.new(0, 8)
+    bc.Parent = b
+    b.MouseButton1Click:Connect(function()
+        for _, ch in pairs(TabBar:GetChildren()) do
+            if ch:IsA("TextButton") then
+                ch.BackgroundColor3 = C.card
+                ch.TextColor3 = C.dim
+            end
+        end
+        b.BackgroundColor3 = C.accent
+        b.TextColor3 = C.text
+        currentTab = b
+        fn()
+    end)
+    return b
+end
+
+local t1 = makeTab("Combat", showCombat)
+makeTab("Move", showMove)
+makeTab("Fruit", showFruit)
+t1.BackgroundColor3 = C.accent
+t1.TextColor3 = C.text
+showCombat()
+
+-- Open button
+local OpenGui = Instance.new("ScreenGui")
+OpenGui.Name = "DEKUzOpen"
+OpenGui.ResetOnSpawn = false
+OpenGui.Parent = PlayerGui
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Size = UDim2.new(0, 130, 0, 36)
+OpenBtn.Position = UDim2.new(0, 14, 0.5, -18)
+OpenBtn.BackgroundColor3 = C.accent
+OpenBtn.Text = "Open DEKUz"
+OpenBtn.TextColor3 = C.text
+OpenBtn.Font = Enum.Font.GothamBold
+OpenBtn.TextSize = 12
+OpenBtn.Visible = false
+OpenBtn.BorderSizePixel = 0
+OpenBtn.Parent = OpenGui
+local oc = Instance.new("UICorner")
+oc.CornerRadius = UDim.new(0, 10)
+oc.Parent = OpenBtn
+
+CloseBtn.MouseButton1Click:Connect(function()
+    Main.Visible = false
+    OpenBtn.Visible = true
+end)
+OpenBtn.MouseButton1Click:Connect(function()
+    Main.Visible = true
+    OpenBtn.Visible = false
+end)
+UIS.InputBegan:Connect(function(i, g)
+    if g then return end
+    if i.KeyCode == Enum.KeyCode.RightControl then
+        Main.Visible = not Main.Visible
+        OpenBtn.Visible = not Main.Visible
+    end
+end)
+
+print("[DEKUz] UI Ready")
+
+-------------------------------------------------
+-- COMBAT CORE
+-------------------------------------------------
+local function Equip()
+    pcall(function()
+        local c = LP.Character
+        if not c then return end
+        for _, t in pairs(c:GetChildren()) do
+            if t:IsA("Tool") then return end
+        end
+        local bag = LP:FindFirstChild("Backpack")
+        if not bag then return end
+        for _, t in pairs(bag:GetChildren()) do
+            if t:IsA("Tool") then
+                local h = Hum()
+                if h then h:EquipTool(t) end
+                return
+            end
+        end
+    end)
+end
+
+local AC = nil
+spawn(function()
+    pcall(function()
+        local ok, cf = pcall(function()
+            return require(LP.PlayerScripts:WaitForChild("CombatFramework", 3))
+        end)
+        if ok then AC = cf end
+    end)
+end)
+
+-- ปิดสั่นจอแรง
+local function KillShake()
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if cam then
+            cam.FieldOfView = 70
+        end
+    end)
+    pcall(function()
+        local u = RS:FindFirstChild("Util")
+        if u and u:FindFirstChild("CameraShaker") then
+            local Cam = require(u.CameraShaker)
+            if Cam then
+                if Cam.Stop then Cam:Stop() end
+                if typeof(Cam.StopSustained) == "function" then Cam:StopSustained() end
+            end
+        end
+    end)
+    pcall(function()
+        local ps = LP:FindFirstChild("PlayerScripts")
+        if not ps then return end
+        local cf = ps:FindFirstChild("CombatFramework")
+        if cf and cf:FindFirstChild("CameraShaker") then
+            local Cam = require(cf.CameraShaker)
+            if Cam and Cam.CameraShakeInstance then
+                Cam.CameraShakeInstance.CameraShakeState = {
+                    FadingIn = 3, FadingOut = 2, Sustained = 0, Inactive = 1
+                }
+            end
+            if Cam.Stop then Cam:Stop() end
+        end
+    end)
+end
+
+-- Hitbox กว้างขึ้น (หมัด + ดาบ)
+local function Attack()
+    KillShake()
+
+    pcall(function()
+        if AC and AC.activeController then
+            local c = AC.activeController
+            c.timeToNextAttack = 0
+            c.hitboxMagnitude = 120          -- กว้างมาก (เดิม 70)
+            c.attacking = false
+            c.blocking = false
+            if c.humanoid then
+                c.humanoid.AutoRotate = true
+            end
+        end
+    end)
+
+    pcall(function()
+        VU:CaptureController()
+        VU:Button1Down(Vector2.new(0, 0))
+    end)
+    task.wait(0.03)
+    pcall(function()
+        VU:Button1Up(Vector2.new(0, 0))
+    end)
+
+    pcall(function()
+        local c = LP.Character
+        if c then
+            local t = c:FindFirstChildOfClass("Tool")
+            if t then
+                t:Activate()
+            end
+        end
+    end)
+end
+
+local function GetEnemy(range)
+    local h = HRP()
+    if not h then return nil end
+    local near, best = nil, range or 5000
+    local folder = workspace:FindFirstChild("Enemies")
+    if not folder then return nil end
+    for _, m in pairs(folder:GetChildren()) do
+        local mh = m:FindFirstChild("HumanoidRootPart")
+        local hum = m:FindFirstChildOfClass("Humanoid")
+        if mh and hum and hum.Health > 0 and not Players:GetPlayerFromCharacter(m) then
+            local d = (h.Position - mh.Position).Magnitude
+            if d < best then
+                near = m
+                best = d
+            end
+        end
+    end
+    return near
+end
+
+local function GetFarEnemy(minD)
+    local h = HRP()
+    if not h then return nil end
+    local best, bestD = nil, math.huge
+    local folder = workspace:FindFirstChild("Enemies")
+    if not folder then return nil end
+    for _, m in pairs(folder:GetChildren()) do
+        local mh = m:FindFirstChild("HumanoidRootPart")
+        local hum = m:FindFirstChildOfClass("Humanoid")
+        if mh and hum and hum.Health > 0 and not Players:GetPlayerFromCharacter(m) then
+            local d = (h.Position - mh.Position).Magnitude
+            if d > (minD or 80) and d < bestD then
+                best = m
+                bestD = d
+            end
+        end
+    end
+    return best
+end
+
+-- รายชื่อเกาะ (เรียงตาม progression ทั่วไปของ Blox Fruits)
+local IslandOrder = {
+    "Starter Island", "Jungle", "Pirate Village", "Desert", "Frozen Village",
+    "Middle Town", "Colosseum", "Prison", "Magma Village", "Underwater City",
+    "Fountain City", "Sky Island", "Flamingo Mansion", "Castle on the Sea",
+    "Mini Sky Island", "Green Zone", "Graveyard", "Snow Mountain", "Hot and Cold",
+    "Cursed Ship", "Ice Castle", "Forgotten Island", "Usopp Island", "Skull Island"
+}
+
+local function GetNextIslandTarget()
+    local h = HRP()
+    if not h then return nil end
+
+    local best, bestDist = nil, math.huge
+    for _, name in ipairs(IslandOrder) do
+        local island = workspace:FindFirstChild(name)
+            or workspace:FindFirstChild(name:gsub(" ", ""))
+        if island then
+            local part = island:IsA("BasePart") and island
+                or island:FindFirstChildWhichIsA("BasePart", true)
+            if part then
+                local d = (h.Position - part.Position).Magnitude
+                if d > 150 and d < bestDist then
+                    best = part
+                    bestDist = d
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function lerp(a, b, t)
+    return a + (b - a) * t
+end
+
+-------------------------------------------------
+-- LOOPS
+-------------------------------------------------
+
+-- โจมตี + กันสั่น
+spawn(function()
+    while true do
+        if _G.FastAttack or _G.AutoFarm or _G.AutoRaid then
+            Equip()
+            Attack()
+            KillShake()
+            task.wait(0.1)
+        else
+            task.wait(0.25)
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if _G.FastAttack or _G.AutoFarm or _G.AutoRaid then
+        KillShake()
+        pcall(function()
+            if AC and AC.activeController then
+                AC.activeController.timeToNextAttack = 0
+                AC.activeController.hitboxMagnitude = 120
+            end
+        end)
+    end
+end)
+
+-- Auto Farm: ลอยบนหัว + Auto Next Island (ลอยช้าๆ)
+RunService.Heartbeat:Connect(function(dt)
+    if not (_G.AutoFarm or _G.AutoRaid) then return end
+    pcall(function()
+        local h = HRP()
+        if not h then return end
+
+        local enemy = GetEnemy(120)
+        if not enemy and _G.AutoRaid then
+            enemy = GetFarEnemy(60) or GetEnemy(8000)
+        end
+        if not enemy and _G.AutoFarm then
+            enemy = GetEnemy(4000)
+        end
+
+        -- ไม่มีมอน → ลอยช้าๆ ไปเกาะถัดไป
+        if not enemy then
+            local targetPart = GetNextIslandTarget()
+            if targetPart then
+                local targetPos = targetPart.Position + Vector3.new(0, 40, 0)
+                local cur = h.Position
+                local dir = (targetPos - cur)
+                if dir.Magnitude > 8 then
+                    local speed = 28 * (dt or 0.016)   -- ลอยช้าๆ
+                    local move = dir.Unit * speed
+                    h.CFrame = CFrame.new(cur + move)
+                    h.Velocity = Vector3.new(0, 0, 0)
+                    pcall(function() h.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end)
+                end
+            end
+            return
+        end
+
+        -- มีมอน → ลอยบนหัว (ความสูงล็อก \~15)
+        local eh = enemy:FindFirstChild("HumanoidRootPart")
+        if not eh then return end
+
+        local height = _G.FarmHeight or 15
+        if height < 12 then height = 15 end
+
+        local targetPos = eh.Position + Vector3.new(0, height, 0)
+        local cur = h.Position
+        local dist = (targetPos - cur).Magnitude
+
+        local alpha = math.clamp((dt or 0.016) * 12, 0.08, 0.35)
+        local newPos
+        if dist > 80 then
+            newPos = targetPos
+        else
+            newPos = Vector3.new(
+                lerp(cur.X, targetPos.X, alpha),
+                lerp(cur.Y, targetPos.Y, alpha),
+                lerp(cur.Z, targetPos.Z, alpha)
+            )
+        end
+
+        h.CFrame = CFrame.new(newPos, eh.Position)
+        h.Velocity = Vector3.new(0, 0, 0)
+        pcall(function()
+            h.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+        end)
+
+        local hum = Hum()
+        if hum then
+            hum.WalkSpeed = 0
+            hum.JumpPower = 0
+        end
+    end)
+end)
+
+-- คืนค่า walk ตอนปิด farm
+spawn(function()
+    local was = false
+    while true do
+        task.wait(0.3)
+        local now = _G.AutoFarm or _G.AutoRaid
+        if was and not now then
+            pcall(function()
+                local hum = Hum()
+                if hum then
+                    hum.WalkSpeed = _G.Speed and (_G.WalkSpeed or 140) or 16
+                    hum.JumpPower = 50
+                end
+            end)
+        end
+        was = now
+    end
+end)
+
+-- Noclip
+RunService.Stepped:Connect(function()
+    if not (_G.Noclip or _G.AutoFarm or _G.AutoRaid or _G.Fly) then return end
+    pcall(function()
+        local c = LP.Character
+        if not c then return end
+        for _, p in pairs(c:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide = false end
+        end
+    end)
+end)
+
+-- Auto Quest
+spawn(function()
+    while true do
+        task.wait(2.5)
+        if _G.AutoQuest or _G.AutoFarm then
+            pcall(function()
+                local h = HRP()
+                if not h then return end
+                local npcs = workspace:FindFirstChild("NPCs")
+                if npcs then
+                    for _, npc in pairs(npcs:GetChildren()) do
+                        local part = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Head")
+                        if part and (h.Position - part.Position).Magnitude < 30 then
+                            local cd = npc:FindFirstChildOfClass("ClickDetector")
+                            if cd and fireclickdetector then pcall(function() fireclickdetector(cd) end) end
+                            local pp = npc:FindFirstChildWhichIsA("ProximityPrompt", true)
+                            if pp and fireproximityprompt then pcall(function() fireproximityprompt(pp) end) end
+                        end
+                    end
+                end
+                local pg = LP:FindFirstChild("PlayerGui")
+                if pg then
+                    for _, gui in pairs(pg:GetDescendants()) do
+                        if gui:IsA("TextButton") then
+                            local t = string.lower(tostring(gui.Text or ""))
+                            if (string.find(t, "accept") or string.find(t, "confirm")) and gui.Visible then
+                                if firesignal then pcall(function() firesignal(gui.MouseButton1Click) end) end
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- Speed
+RunService.RenderStepped:Connect(function()
+    if not _G.Speed then return end
+    if _G.AutoFarm or _G.AutoRaid then return end
+    pcall(function()
+        local h = Hum()
+        if h then h.WalkSpeed = _G.WalkSpeed or 140 end
+    end)
+end)
+
+-- Fly
+local wasFly = false
+RunService.RenderStepped:Connect(function()
+    if not _G.Fly then
+        if wasFly then
+            pcall(function()
+                local h = Hum()
+                if h and not (_G.AutoFarm or _G.AutoRaid) then h.PlatformStand = false end
+            end)
+            wasFly = false
+        end
+        return
+    end
+    wasFly = true
+    pcall(function()
+        local hrp = HRP()
+        local hum = Hum()
+        if not hrp or not hum then return end
+        hum.PlatformStand = true
+        local cam = workspace.CurrentCamera
+        local dir = Vector3.new(0, 0, 0)
+        local spd = (_G.WalkSpeed or 140) * 0.5
+        if UIS:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
+        if dir.Magnitude > 0 then
+            hrp.CFrame = hrp.CFrame + dir.Unit * spd * 0.05
+        end
+        hrp.Velocity = Vector3.new(0, 0, 0)
+    end)
+end)
+
+-- Fruit
+spawn(function()
+    while true do
+        task.wait(1.5)
+        if _G.FruitESP then
+            pcall(function()
+                for _, o in pairs(workspace:GetChildren()) do
+                    if o:IsA("Tool") and o:FindFirstChild("Handle") and string.find(string.lower(o.Name), "fruit") then
+                        if not o:FindFirstChild("DEKUzESP") then
+                            local bb = Instance.new("BillboardGui")
+                            bb.Name = "DEKUzESP"
+                            bb.Size = UDim2.new(0, 100, 0, 24)
+                            bb.AlwaysOnTop = true
+                            bb.Adornee = o.Handle
+                            bb.Parent = o
+                            local t = Instance.new("TextLabel")
+                            t.Size = UDim2.new(1, 0, 1, 0)
+                            t.BackgroundTransparency = 1
+                            t.Text = o.Name
+                            t.TextColor3 = Color3.fromRGB(100, 200, 255)
+                            t.Font = Enum.Font.GothamBold
+                            t.TextSize = 11
+                            t.Parent = bb
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+spawn(function()
+    while true do
+        task.wait(0.5)
+        if _G.BringFruit then
+            pcall(function()
+                local h = HRP()
+                if not h then return end
+                for _, o in pairs(workspace:GetChildren()) do
+                    if o:IsA("Tool") and o:FindFirstChild("Handle") and string.find(string.lower(o.Name), "fruit") then
+                        o.Handle.CFrame = h.CFrame
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+spawn(function()
+    while true do
+        task.wait(60)
+        if _G.AntiAFK then
+            pcall(function()
+                VU:CaptureController()
+                VU:ClickButton2(Vector2.new())
+            end)
+        end
+    end
+end)
+
+print("[DEKUz] Loaded — Smooth Head Farm + Wide Hitbox + Auto Next Island")
+print("ความสูงล็อก 15 | Hitbox 120 | ถืออาวุธก่อนเปิด Farm")
